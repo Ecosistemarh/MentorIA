@@ -765,7 +765,7 @@ init = async function () {
 // V0.3.0 — snapshot read-only, live individual queries.
 let snapshotMeta30=null,viewLive30=false,detailSeq30=0;
 async function decode30(b64,encoding,chars){const binary=atob(b64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);let decoded=bytes;if(encoding==='gzip'){if(typeof DecompressionStream!=='function')throw Error('Compresión no compatible. Recarga Mentoring.');const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));decoded=new Uint8Array(await new Response(stream).arrayBuffer());}const json=new TextDecoder('utf-8',{fatal:true}).decode(decoded);if(json.length!==chars)throw Error('La respuesta perdió caracteres durante la transmisión.');return JSON.parse(json);}
-function showSnapshot30(){const el=$('snapBar30');if(!el)return;el.hidden=!(server&&admin&&document.body.getAttribute('data-mentori-route')==='admin');if(el.hidden)return;const m=snapshotMeta30||{};const fmt=v=>{try{return new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'short',timeStyle:'short'}).format(new Date(v));}catch(err){return '—';}};$('snapLabel30').textContent=(m.mode==='live'?'Consulta directa':'Copia de consulta')+' · '+fmt(m.at)+(viewLive30?' · vista actualizada en esta sesión':'');$('snapSchedule30').textContent=m.schedule?'Copia del tablero: 8:00, 12:00 y 16:00 (aprox.). CUBO: consulta directa por nómina.':(m.scheduleNote||'Programación automática pendiente. Actualiza desde la cuenta propietaria.');$('snapWarn30').textContent=m.warning||'';$('snapRefresh30').onclick=refreshUI30;}
+function showSnapshot30(){const el=$('snapBar30');if(!el)return;el.hidden=!(server&&admin&&document.body.getAttribute('data-mentori-route')==='admin');if(el.hidden)return;const m=snapshotMeta30||{};const fmt=v=>{try{return new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'short',timeStyle:'short'}).format(new Date(v));}catch(err){return '—';}};$('snapLabel30').textContent=(m.mode==='live'?'Consulta directa':'Copia de consulta')+' · '+fmt(m.at)+(viewLive30?' · vista actualizada en esta sesión':'');$('snapSchedule30').textContent=m.schedule?'Índices: revisión cada 30 minutos. CUBO: consulta directa por nómina.':(m.scheduleNote||'Activa los índices desde la cuenta propietaria.');$('snapWarn30').textContent=m.warning||'';$('snapRefresh30').onclick=refreshUI30;}
 function markLive30(){viewLive30=true;showSnapshot30();}
 async function refreshUI30(){if(busy)return;busy=true;const btn=$('snapRefresh30');btn.disabled=true;btn.textContent='Actualizando…';try{const r=await apiCall('refreshSnapshot30');if(!r||!r.state||r.admin!==true)throw Error('No se recibió una base válida.');if(r.state.revision<S.revision)throw Error('No se pudo actualizar la copia. Se conserva la información de esta sesión. '+(r.snapshot30&&r.snapshot30.warning||''));S=r.state;snapshotMeta30=r.snapshot30;viewLive30=false;++detailSeq30;render();if(r.snapshot30&&r.snapshot30.warning)notice(r.snapshot30.warning,true);else notice('Información actualizada.');}catch(err){notice(err.message,true);}finally{busy=false;btn.disabled=false;btn.textContent='Actualizar';showSnapshot30();}}
 const renderBase30=render;render=function(){renderBase30();showSnapshot30();};
@@ -1142,14 +1142,16 @@ function mentorRoleLabel70(r){return ({teoria:'Mentor teórico',practica:'Mentor
 function mentorStored70(){try{localStorage.removeItem('mentori.mentor.session70');return localStorage.getItem(MENTOR_STORAGE70)||'';}catch(_){return '';}}
 function mentorStore70(v){try{if(v)localStorage.setItem(MENTOR_STORAGE70,v);else localStorage.removeItem(MENTOR_STORAGE70);return true;}catch(_){return false;}}
 function mentorRandom70(){const b=new Uint8Array(32);crypto.getRandomValues(b);return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
+let mentorQuery73='',mentorReq73=0,mentorTimer73=0;
 function mentorRpc70(action,data={}){
+ if(action==='login'||action==='get')data={pageSize:25,...data};
  return new Promise((resolve,reject)=>{
   let done=false;const timer=setTimeout(()=>finish(reject,Error('No hubo respuesta del servidor. Intenta nuevamente.')),90000);
   function finish(cb,v){if(done)return;done=true;clearTimeout(timer);cb(v);}
   try{window.mentoriaRequest(action,{...data,...(action==='login'?{}:{token:mentorToken70})}).then(r=>finish(resolve,r),err=>finish(reject,err));}catch(err){finish(reject,err);}
  });
 }
-function mentorForget70(){mentorToken70='';portalData26=null;mentorPersonId70='';mentorSubmission70='';mentorSeq70++;mentorStore70('');}
+function mentorForget70(){mentorQuery73='';mentorReq73++;clearTimeout(mentorTimer73);mentorToken70='';portalData26=null;mentorPersonId70='';mentorSubmission70='';mentorSeq70++;mentorStore70('');}
 function mentorAuthError70(err){
  if(!String(err?.message||err).includes('MENTOR70_AUTH:'))return false;
  mentorForget70();mentorBusy70=false;mentorLoginView70('Tu sesión terminó. Ingresa nuevamente.');return true;
@@ -1162,7 +1164,7 @@ function mentorLoginView70(msg=''){
   const b=$('mentorEnter70'),error=$('mentorLoginError70'),payroll=$('mentorPayroll70').value.trim(),remember=$('mentorRemember70').checked;
   b.disabled=true;b.textContent='Ingresando…';error.textContent='';
   try{const r=await mentorRpc70('login',{payroll,remember});if(!r||!r.token||!Array.isArray(r.items)||!Array.isArray(r.people))throw Error('Respuesta de acceso inválida.');
-   mentorToken70=r.token;portalData26={week:r.week,items:r.items,people:r.people,mentor:r.mentor};mentorScreen70='pending';mentorPersonId70='';
+   mentorToken70=r.token;portalData26={week:r.week,items:r.items,people:r.people,mentor:r.mentor,page73:r.page73};mentorScreen70='pending';mentorPersonId70='';
    mentorStore70(remember?mentorToken70:'');mentorHome70();
   }catch(err){error.textContent=err.message||String(err);b.disabled=false;b.textContent='Ingresar';}
   finally{mentorBusy70=false;}
@@ -1183,9 +1185,9 @@ async function mentorLogout70(){
 }
 function mentorNav70(){
  $('identity').textContent=portalData26?.mentor?.name||'Portal del mentor';
- const n=portalData26?.items?.length||0;
+ const n=portalData26?.page73?.totalItems??portalData26?.items?.length??0;
  $('nav').innerHTML=`<button data-mentor-tab70="pending" class="${mentorScreen70==='pending'?'sel':''}">Mis pendientes${n?' ('+n+')':''}</button><button data-mentor-tab70="roster" class="${mentorScreen70!=='pending'?'sel':''}">Mis mentes</button><button id="mentorLogout70">Cerrar sesión</button>`;
- $('nav').querySelectorAll('[data-mentor-tab70]').forEach(b=>b.onclick=()=>{if(mentorBusy70||portalBusy26)return;if(($('portalForm26')||$('mentorFeedback28'))&&!confirm('¿Salir sin guardar el registro?'))return;mentorSeq70++;mentorScreen70=b.dataset.mentorTab70;mentorPersonId70='';mentorHome70();});
+ $('nav').querySelectorAll('[data-mentor-tab70]').forEach(b=>b.onclick=()=>{if(mentorBusy70||portalBusy26)return;if(($('portalForm26')||$('mentorFeedback28'))&&!confirm('¿Salir sin guardar el registro?'))return;mentorSeq70++;mentorReq73++;clearTimeout(mentorTimer73);const reset=!!mentorQuery73;mentorQuery73='';mentorScreen70=b.dataset.mentorTab70;mentorPersonId70='';if(reset)mentorFetch73_(false);else mentorHome70();});
  $('mentorLogout70').onclick=mentorLogout70;
 }
 function mentorActionLabel70(t){return t.feedback?'Registrar retroalimentación':t.sign?'Revisar y firmar':'Registrar actividad';}
@@ -1194,19 +1196,36 @@ function mentorHome70(){
  if(!mentorToken70||!portalData26){mentorLoginView70();return;}
  mentorNav70();
  if(mentorScreen70==='person'&&mentorPersonId70){mentorDetailScreen70(mentorPersonId70);return;}
- const data=portalData26;
- if(mentorScreen70==='roster'){
-  layout('Mis mentes','Selecciona un mente para consultar su avance y actividades.',`<div class="mentorToolbar70"><input id="mentorFind70" placeholder="Buscar mente" aria-label="Buscar mente"><button id="mentorRefresh70">Actualizar</button></div><div id="mentorRoster70" class="mentorList70">${(data.people||[]).map(p=>`<button class="mentorPerson70" data-mentor-person70="${e(p.id)}" data-name70="${e(norm(p.name))}"><div class="split"><b>${e(p.name)}</b><b>${p.progress===null?'—':p.progress+'%'}</b></div><div class="sub">${e(p.course)} · ${e(p.roles.map(mentorRoleLabel70).join(' / '))}</div><div class="progress"><span style="width:${Math.min(100,Math.max(0,p.progress||0))}%"></span></div><small>${p.done}/${p.total} realizadas · ${p.pending} por atender por ti</small></button>`).join('')||'<p>No tienes mentes vinculados. Solicita a RH que revise tus asignaciones.</p>'}</div>`);
-  $('mentorFind70').oninput=ev=>{$('mentorRoster70').querySelectorAll('[data-name70]').forEach(b=>b.hidden=!b.dataset.name70.includes(norm(ev.target.value)));};
-  $('app').querySelectorAll('[data-mentor-person70]').forEach(b=>b.onclick=()=>{mentorScreen70='person';mentorPersonId70=b.dataset.mentorPerson70;mentorDetailScreen70(mentorPersonId70);});
+ const data=portalData26,pg=data.page73||{},roster=mentorScreen70==='roster',q=mentorQuery73;
+ const more=pg.next!=null&&pg.next<(roster?pg.totalPeople:pg.totalItems)?'<button class="fullbtn" id="mentorMore73">Cargar más</button>':'';
+ const toolbar=`<div class="mentorToolbar70"><input id="mentorFind70" placeholder="Buscar mente" aria-label="Buscar mente" value="${e(q)}"><button id="mentorRefresh70">Actualizar</button></div>`;
+ if(roster){
+  layout('Mis mentes','Selecciona un mente para consultar su avance y actividades.',toolbar+`<div id="mentorRoster70" class="mentorList70">${(data.people||[]).map(p=>`<button class="mentorPerson70" data-mentor-person70="${e(p.id)}"><div class="split"><b>${e(p.name)}</b><b>${p.progress===null?'—':p.progress+'%'}</b></div><div class="sub">${e(p.course)} · ${e(p.roles.map(mentorRoleLabel70).join(' / '))}</div><div class="progress"><span style="width:${Math.min(100,Math.max(0,p.progress||0))}%"></span></div><small>${p.done}/${p.total} realizadas · ${p.pending} por atender por ti</small></button>`).join('')||(q?'<p>Sin coincidencias.</p>':'<p>No tienes mentes vinculados. Solicita a RH que revise tus asignaciones.</p>')}</div>`+more);
+  $('app').querySelectorAll('[data-mentor-person70]').forEach(b=>b.onclick=()=>{mentorReq73++;mentorScreen70='person';mentorPersonId70=b.dataset.mentorPerson70;mentorDetailScreen70(mentorPersonId70);});
  }else{
-  layout('Mis pendientes','Actividades vencidas y por atender de la semana.',`<div class="mentorToolbar70"><input id="mentorFind70" placeholder="Buscar mente" aria-label="Buscar mente"><button id="mentorRefresh70">Actualizar</button></div><div class="mentorSummary70"><b>${data.items.length} por atender</b><span class="bad">${data.items.filter(t=>t.late).length} vencidas</span></div><div id="mentorPending70" class="mentorList70">${data.items.map((t,i)=>`<div class="mentorPendingRow70" data-name70="${e(norm(t.name))}"><div><b>${e(t.name)}</b><div>${e(t.task)}</div><small class="${t.late?'bad':'muted'}">${t.late?'Vencida · ':''}${dateUI26(t.due)} · ${e(mentorRoleLabel70(t.role))}</small></div><button class="primary" data-mentor-open70="${i}">${e(mentorActionLabel70(t))}</button></div>`).join('')||'<p>No tienes actividades por atender esta semana.</p>'}</div>`);
-  $('mentorFind70').oninput=ev=>{$('mentorPending70').querySelectorAll('[data-name70]').forEach(b=>b.hidden=!b.dataset.name70.includes(norm(ev.target.value)));};
-  $('app').querySelectorAll('[data-mentor-open70]').forEach(b=>b.onclick=()=>mentorOpen70(data.items[+b.dataset.mentorOpen70]));
+  layout('Mis pendientes','Actividades vencidas y por atender de la semana.',toolbar+`<div class="mentorSummary70"><b>${pg.totalItems??data.items.length} por atender</b><span class="bad">${pg.late??data.items.filter(t=>t.late).length} vencidas</span></div><div id="mentorPending70" class="mentorList70">${data.items.map((t,i)=>`<div class="mentorPendingRow70"><div><b>${e(t.name)}</b><div>${e(t.task)}</div><small class="${t.late?'bad':'muted'}">${t.late?'Vencida · ':''}${dateUI26(t.due)} · ${e(mentorRoleLabel70(t.role))}</small></div><button class="primary" data-mentor-open70="${i}">${e(mentorActionLabel70(t))}</button></div>`).join('')||(q?'<p>Sin coincidencias.</p>':'<p>No tienes actividades por atender esta semana.</p>')}</div>`+more);
+  $('app').querySelectorAll('[data-mentor-open70]').forEach(b=>b.onclick=()=>{mentorReq73++;mentorOpen70(data.items[+b.dataset.mentorOpen70]);});
  }
+ $('mentorFind70').oninput=ev=>{mentorQuery73=ev.target.value;mentorReq73++;clearTimeout(mentorTimer73);mentorTimer73=setTimeout(()=>mentorFetch73_(false),300);};
  $('mentorRefresh70').onclick=mentorRefresh70;
+ if($('mentorMore73'))$('mentorMore73').onclick=()=>mentorFetch73_(true);
+}
+async function mentorFetch73_(more){
+ const base=portalData26,screen=mentorScreen70,token=mentorToken70,seq=++mentorReq73,q=mentorQuery73;
+ if(!token||!base||screen==='person'||(more&&base.page73?.next==null))return;
+ const input=$('mentorFind70'),focused=input&&document.activeElement===input,caret=focused?input.selectionStart:null;
+ const btn=$('mentorMore73');if(btn)btn.disabled=true;
+ try{
+  const r=await mentorRpc70('get',{offset:more?base.page73.next:0,query:q,pageSize:25});
+  if(seq!==mentorReq73||token!==mentorToken70||screen!==mentorScreen70)return;
+  if(more){r.items=base.items.concat(r.items);r.people=base.people.concat(r.people);}
+  portalData26=r;mentorHome70();
+  if(focused&&$('mentorFind70')){const el=$('mentorFind70');el.focus();if(caret!==null)el.setSelectionRange(caret,caret);}
+ }catch(err){if(seq===mentorReq73&&!mentorAuthError70(err))notice(err.message,true);}
+ finally{if(btn&&btn.isConnected)btn.disabled=false;}
 }
 async function mentorRefresh70(){
+ mentorQuery73='';mentorReq73++;clearTimeout(mentorTimer73);
  if(mentorBusy70)return;mentorBusy70=true;const b=$('mentorRefresh70');if(b)b.disabled=true;
  try{portalData26=await mentorRpc70('get');mentorHome70();}catch(err){if(!mentorAuthError70(err))notice(err.message,true);}
  finally{mentorBusy70=false;if(b)b.disabled=false;}
